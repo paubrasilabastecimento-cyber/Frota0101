@@ -609,8 +609,24 @@ export function RegisterWizard({ vehicles, records, onSaved }: RegisterWizardPro
             </div>
           )}
 
+          {/* Inline Step 3 Feedback */}
+          {feedback && (
+            <div
+              role={feedback.type === 'error' ? 'alert' : 'status'}
+              className={`rounded-xl border px-4 py-3 text-sm font-medium flex items-center justify-between gap-3 ${
+                feedback.type === 'error'
+                  ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900/60 text-red-800 dark:text-red-300'
+                  : feedback.type === 'success'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200'
+              }`}
+            >
+              <span>{feedback.text}</span>
+            </div>
+          )}
+
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row gap-3 pt-1">
             <button
               type="button"
               disabled={inspecting || saving}

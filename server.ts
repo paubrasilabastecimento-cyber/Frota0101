@@ -390,11 +390,11 @@ app.post('/api/conferir-fotos', requireAuth, async (req: AuthenticatedRequest, r
       {
         type: 'text',
         text:
-          'Leia as 3 fotos de um abastecimento de frota. Responda APENAS com um objeto JSON com as chaves: ' +
-          'placa (string: placa do veículo na foto 1, ou string vazia "" se ilegível), ' +
-          'km (number: odômetro total em km no painel na foto 2, ou 0 se ilegível), ' +
-          'litros (number: volume em litros na bomba na foto 3 — NÃO o valor em reais R$, ou 0 se ilegível). ' +
-          'Não adivinhe valores que não estejam claramente visíveis.',
+          'Você é um auditor de abastecimento de frota. Leia com atenção as 3 fotos enviadas:\n' +
+          '- Foto 1 (Placa): identifique os 7 caracteres da placa do veículo (sem hífen, ex.: NPR2601 ou QSK6I01). Se não estiver visível ou legível, retorne "".\n' +
+          '- Foto 2 (KM no painel): identifique o odômetro total do veículo em quilômetros (número inteiro; ignore odômetro parcial/trip e não confunda ponto de milhar como decimal — ex.: 148.230 equivale a 148230). Se ilegível, retorne 0.\n' +
+          '- Foto 3 (Litros na bomba): identifique o volume abastecido em LITROS no visor da bomba (NÃO pegue o valor total em reais R$ e NÃO pegue o preço por litro). Se ilegível, retorne 0.\n' +
+          'Responda APENAS com JSON válido contendo {"placa": string, "km": number, "litros": number}. Não invente valores.',
       },
     ];
 
@@ -403,39 +403,65 @@ app.post('/api/conferir-fotos', requireAuth, async (req: AuthenticatedRequest, r
       inputBlocks.push({ type: 'image', mime_type: img.mimeType, data: img.base64 });
     });
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: inputBlocks,
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            placa: { type: 'string', description: 'Placa do veículo na foto 1 ou "" se ilegível.' },
-            km: { type: 'number', description: 'Odômetro total na foto 2 ou 0 se ilegível.' },
-            litros: { type: 'number', description: 'Volume em litros na bomba na foto 3 ou 0 se ilegível.' },
-          },
-          required: ['placa', 'km', 'litros'],
-        },
-      },
-    });
+    const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-helium'] as const;
+    let interaction: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;
+    let lastError: unknown = null;
 
-    const rawText = interaction.output_text?.trim() || '{}';
-    const parsed = JSON.parse(rawText) as {
+    for (const modelName of modelsToTry) {
+      try {
+        interaction = await ai.interactions.create({
+          model: modelName,
+          input: inputBlocks,
+          ...(modelName === 'gemini-helium' ? { generation_config: { thinking_level: 'low' as const } } : {}),
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                placa: { type: 'string', description: 'Placa do veículo na foto 1 (7 caracteres sem hífen) ou "" se ilegível.' },
+                km: { type: 'number', description: 'Odômetro total inteiro na foto 2 ou 0 se ilegível.' },
+                litros: { type: 'number', description: 'Volume em litros na bomba na foto 3 ou 0 se ilegível.' },
+              },
+              required: ['placa', 'km', 'litros'],
+            },
+          },
+        });
+        break;
+      } catch (err) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : '';
+        if (!msg.includes('429') && !msg.includes('RESOURCE_EXHAUSTED') && !msg.includes('503')) {
+          throw err;
+        }
+      }
+    }
+
+    if (!interaction) {
+      throw lastError ?? new Error('Limite de uso da IA atingido temporariamente.');
+    }
+
+    const rawText = (interaction.output_text ?? '{}')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '');
+    const parsed = JSON.parse(rawText || '{}') as {
       placa?: unknown;
       km?: unknown;
       litros?: unknown;
     };
 
+    const rawPlaca = typeof parsed.placa === 'string'
+      ? parsed.placa.toUpperCase().replace(/[^A-Z0-9]/g, '')
+      : '';
+    const rawKm = Number(parsed.km);
+    const rawLitros = Number(parsed.litros);
+
     const result: AiExtraction = {
-      placa: typeof parsed.placa === 'string' && parsed.placa.trim() ? parsed.placa.trim().toUpperCase() : null,
-      km: typeof parsed.km === 'number' && Number.isFinite(parsed.km) && parsed.km > 0 ? parsed.km : null,
-      litros:
-        typeof parsed.litros === 'number' && Number.isFinite(parsed.litros) && parsed.litros > 0
-          ? parsed.litros
-          : null,
+      placa: rawPlaca || null,
+      km: Number.isFinite(rawKm) && rawKm > 0 ? Math.round(rawKm) : null,
+      litros: Number.isFinite(rawLitros) && rawLitros > 0 ? Math.round(rawLitros * 100) / 100 : null,
     };
 
     res.json({ leitura: result });
