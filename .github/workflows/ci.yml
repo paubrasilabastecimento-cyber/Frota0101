@@ -1,0 +1,72 @@
+name: CI — Abastecimento da Frota
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-and-verify:
+    name: Validar, Compilar e Testar Plataforma
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar dependências
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Verificar tipos TypeScript
+        run: npm run lint
+
+      - name: Verificar sintaxe do servidor
+        run: node --check server.ts
+
+      - name: Gerar build de produção
+        run: npm run build
+
+      - name: Testar inicialização do servidor em produção
+        env:
+          NODE_ENV: production
+          PORT: 3000
+          SESSION_SECRET: ci-test-session-secret-key-2026
+        run: |
+          node server.ts &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:3000/ >/dev/null
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:3000/api/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"usuario":"g1009","senha":"Frota01"}')
+          if [ "$STATUS" != "200" ]; then
+            echo "Falha no teste de login da API (HTTP $STATUS)"
+            exit 1
+          fi
+
+      - name: Publicar artefato de build (dist)
+        uses: actions/upload-artifact@v4
+        with:
+          name: abastecimento-frota-dist
+          path: dist/
+          retention-days: 14
