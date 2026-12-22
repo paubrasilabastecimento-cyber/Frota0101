@@ -1,0 +1,6 @@
+{
+  "name": "Abastecimento da Frota — Pau Brasil",
+  "description": "Plataforma de gestão e conferência de abastecimentos da frota Pau Brasil Distribuidora com leitura automática de fotos.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abastecimento da Frota</title>
+<style>
+:root{color-scheme:light;--bg:#eef1f4;--card:#fff;--tx:#14212e;--mut:#566575;--ln:#d3dbe3;--top:#10324f;--am:#f5b301;--er:#b42318}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1720;--card:#17232f;--tx:#e8eef4;--mut:#9fb0c0;--ln:#2b3a49;--top:#0a2438;--er:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--top);color:#fff;border-bottom:5px solid var(--am);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header h1{margin:0;font-size:1.15rem}header small{display:block;opacity:.85}
+main{max-width:760px;margin:auto;padding:16px}
+.box{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:16px;margin-bottom:14px}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input,select{width:100%;padding:12px;font:inherit;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx)}
+button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:11px 16px;background:var(--am);color:#14212e;cursor:pointer}
+button.sec{background:transparent;border:1px solid currentColor;color:inherit;font-weight:600}
+.full{width:100%;margin-top:14px}
+nav{display:flex;gap:8px;margin-bottom:14px}nav button{flex:1;background:var(--card);color:var(--tx);border:1px solid var(--ln)}
+nav button.on{background:var(--am);color:#14212e;border-color:var(--am)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.msg{min-height:1.4em;margin:8px 0 0;color:var(--er);font-weight:600}
+h2{font-size:1.05rem;margin:20px 0 8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h3{font-size:.95rem;margin:12px 0 0;border-bottom:2px solid var(--am);padding-bottom:4px}
+.it{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}
+.it div{flex:1;min-width:0;overflow-wrap:anywhere}.mut{color:var(--mut);font-size:.87rem}
+.pl{font:800 .95rem ui-monospace,Consolas,monospace;background:#fff;color:#111;border:2px solid #111;border-top:7px solid #0b3d91;border-radius:5px;padding:2px 7px}
+.placas{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;margin-top:10px}
+.placas .pl{padding:12px 4px}
+.passos{margin:0 0 6px;font-weight:700}
+.foto{border:1px dashed var(--mut);border-radius:8px;padding:8px}.foto img{width:100%;max-height:130px;object-fit:contain;margin-top:6px}
+.ok{color:#178a46;font-weight:700}.no{color:var(--er);font-weight:700}
+#ver img{width:100%;margin-bottom:8px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><div><h1>Abastecimento da Frota</h1><small id="quem">Pau Brasil Distribuidora</small></div><button id="sair" class="sec hide">Sair</button></header>
+<main>
+<p id="modo" class="box hide">Modo de teste: os registros ficam só neste aparelho. Preencha o firebaseConfig para compartilhar entre os usuários.</p>
+
+<form id="login" class="box">
+  <label for="u">Usuário</label><input id="u" autocomplete="username" placeholder="Diógines, Djean ou G1009" required>
+  <label for="s">Senha</label><input id="s" type="password" autocomplete="current-password" required>
+  <button class="full">Entrar</button><p class="msg" id="le" role="alert"></p>
+</form>
+
+<div id="app" class="hide">
+  <nav><button id="t1" class="on">Registrar</button><button id="t2">Abastecimentos</button></nav>
+
+  <form id="reg" class="box" novalidate>
+    <p class="passos" id="passo"></p>
+    <div id="e1"><div class="placas" id="grade"></div></div>
+    <div id="e2" class="hide">
+      <p>Placa <span class="pl" id="sel"></span> <button type="button" class="sec" data-ir="1">Trocar</button></p>
+      <div class="g2">
+        <div><label for="km">KM atual</label><input id="km" type="number" min="1" step="1" inputmode="numeric"></div>
+        <div><label for="lt">Litros</label><input id="lt" inputmode="decimal" placeholder="ex.: 85,4"></div>
+      </div>
+      <label for="mot">Motorista</label><input id="mot">
+      <label for="obs">Observação (opcional)</label><input id="obs">
+      <button type="button" class="full" id="ir3">Continuar para as fotos</button>
+    </div>
+    <div id="e3" class="hide">
+      <div class="g2" id="fotos"></div>
+      <div id="res"></div>
+      <button type="button" class="full" id="conf">Conferir fotos</button>
+      <button type="button" class="full hide" id="salvar">Salvar abastecimento</button>
+      <button type="button" class="full sec" data-ir="2">Voltar aos dados</button>
+    </div>
+    <p class="msg" id="re" role="status"></p>
+  </form>
+
+  <section id="lista" class="hide">
+    <div class="box g2">
+      <div><label for="fd">Dia</label><input id="fd" type="date"></div>
+      <div><label for="fp">Placa</label><select id="fp"></select></div>
+    </div>
+    <button id="csv" class="hide">Baixar Excel (CSV)</button>
+    <div id="ver" class="box hide"></div><div id="dias"></div>
+  </section>
+</div>
+</main>
+
+<script type="module">
+// 1) COLE AQUI a configuração do seu projeto Firebase
+const firebaseConfig = { apiKey:"", authDomain:"", projectId:"", appId:"" };
+
+// 2) Chave do App Check (reCAPTCHA Enterprise) e modelo que lê as fotos
+const APPCHECK_KEY = "";
+const MODELO = "gemini-3.8-flash";
+
+const PLACAS = "NPR2601 OXO0532 OXO0542 OXO0552 OXO0782 QFG1259 QSK6I01 QSK7D92 RLR8G79 RLT5J44 RLT5J54 RLU3F59 RLU4H49 RLW0C17 SLB3J76 SLB4A26 SLB4A56 SLC4B62 TOU7F39 TOZ8B20 TOZ8B50".split(" ");
+const USERS = { diogines:{nome:"Diógines"}, djean:{nome:"Djean"}, g1009:{nome:"Administrador (G1009)",adm:true} };
+
+const $ = id => document.getElementById(id);
+const norm = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const num = n => Number(n).toLocaleString("pt-BR",{maximumFractionDigits:2});
+const hoje = () => new Date().toLocaleDateString("en-CA");
+const br = d => d.split("-").reverse().join("/");
+
+let user = null, regs = [], api;
+
+function entrou(id){
+  user = id && USERS[id] ? {id, ...USERS[id]} : null;
+  $("login").classList.toggle("hide", !!user);
+  $("app").classList.toggle("hide", !user);
+  $("sair").classList.toggle("hide", !user);
+  $("csv").classList.toggle("hide", !user?.adm);
+  $("quem").textContent = user ? user.nome : "Pau Brasil Distribuidora";
+  if (user) desenhar();
+}
+
+async function firebaseApi(){
+  const v = "https://www.gstatic.com/firebasejs/13.4.0/firebase-";
+  const [A, Au, F] = await Promise.all([import(v+"app.js"), import(v+"auth.js"), import(v+"firestore.js")]);
+  const app = A.initializeApp(firebaseConfig);
+  const [AI, AC] = await Promise.all([import(v+"ai.js"), import(v+"app-check.js")]);
+  if (APPCHECK_KEY) AC.initializeAppCheck(app, { provider: new AC.ReCaptchaEnterpriseProvider(APPCHECK_KEY), isTokenAutoRefreshEnabled: true });
+  const modelo = AI.getGenerativeModel(AI.getAI(app, { backend: new AI.GoogleAIBackend() }), { model: MODELO, generationConfig: { responseMimeType: "application/json" } });
+  const auth = Au.getAuth(app);
+  const db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+  let parar;
+  Au.onAuthStateChanged(auth, u => {
+    parar?.(); regs = [];
+    const id = u?.email.split("@")[0];
+    if (u) parar = F.onSnapshot(F.collection(db,"abastecimentos"),
+      s => { regs = s.docs.map(d => ({...d.data(), key:d.id, pendente:d.metadata.hasPendingWrites})); desenhar(); },
+      () => $("re").textContent = "Sem permissão para ler os dados. Confira as regras do Firestore.");
+    entrou(id);
+  });
+  return {
+    login: (id, s) => Au.signInWithEmailAndPassword(auth, id+"@frota.app", s+"-pb"),
+    sair: () => Au.signOut(auth),
+    ler: async f => {
+      const partes = [{ text: 'Leia as 4 fotos de um abastecimento. Responda só o JSON {"placa":string,"km":number,"litros":number,"nome":string}. placa: placa do veículo na foto 1. km: odômetro total na foto 2. litros: volume (não o valor em reais) na bomba na foto 3. nome: nome no crachá na foto 4. Use null no que não estiver legível ou não aparecer; não adivinhe.' }];
+      f.forEach((d,i) => partes.push({ text:"Foto "+(i+1) }, { inlineData:{ mimeType:"image/jpeg", data:d.split(",")[1] } }));
+      return JSON.parse((await modelo.generateContent(partes)).response.text());
+    },
+    add: (r, f) => {
+      const ref = F.doc(F.collection(db,"abastecimentos"));
+      const falha = () => $("re").textContent = "Não foi possível salvar na nuvem.";
+      F.setDoc(ref, r).catch(falha);
+      F.setDoc(F.doc(db,"fotos",ref.id), {f}).catch(falha);
+    },
+    fotos: async k => (await F.getDoc(F.doc(db,"fotos",k))).data()?.f,
+    del: k => { F.deleteDoc(F.doc(db,"fotos",k)).catch(() => {}); F.deleteDoc(F.doc(db,"abastecimentos",k)).catch(() => alert("Sem permissão para excluir.")); }
+  };
+}
+
+function testeApi(){
+  const ler = () => { try { return JSON.parse(localStorage.getItem("abast")) || []; } catch { return []; } };
+  const gravar = () => { try { localStorage.setItem("abast", JSON.stringify(regs)); } catch {} desenhar(); };
+  // Só para o teste local; no modo compartilhado quem valida a senha é o Firebase
+  const h = t => [...t].reduce((a,c) => (a*31 + c.charCodeAt(0)) | 0, 7);
+  const ok = { diogines:h("Frota"), djean:h("Frota"), g1009:h("Frota01") };
+  regs = ler(); $("modo").classList.remove("hide");
+  return {
+    login: async (id, s) => { if (ok[id] !== h(s)) throw 0; entrou(id); },
+    sair: () => entrou(null),
+    add: r => { regs.push({...r, key:String(r.ts)}); gravar(); },
+    ler: async () => { throw 0; },
+    fotos: async () => null,
+    del: k => { regs = regs.filter(r => r.key !== k); gravar(); }
+  };
+}
+
+const filtrados = () => regs
+  .filter(r => (!$("fd").value || r.dia === $("fd").value) && (!$("fp").value || r.placa === $("fp").value))
+  .sort((a,b) => b.ts - a.ts);
+
+function desenhar(){
+  const porDia = {};
+  for (const r of filtrados()) ((porDia[r.dia] ??= {})[r.por] ??= []).push(r);
+  const soma = l => num(l.reduce((t,r) => t + r.litros, 0));
+  $("dias").innerHTML = Object.keys(porDia).sort().reverse().map(dia => {
+    const todos = Object.values(porDia[dia]).flat();
+    return `<h2><span>${br(dia)}</span><span>${todos.length} abast. | ${soma(todos)} L</span></h2><div class="box">` +
+      Object.entries(porDia[dia]).map(([quem,l]) => `<h3>${esc(quem)}: ${l.length} abast., ${soma(l)} L</h3>` +
+        l.map(r => `<div class="it"><span class="pl">${esc(r.placa)}</span><div><b>${num(r.litros)} L</b>, KM ${num(r.km)}<br><span class="mut">${esc(r.hora)}, motorista ${esc(r.motorista)}${r.obs ? ", "+esc(r.obs) : ""}${r.pendente ? " (aguardando internet)" : ""}</span><br><span class="${r.status==="Conferido"?"ok":"no"}">${esc(r.status||"Não conferido")}</span>${r.dif ? `<span class="mut"> ${esc(r.dif)}</span>` : ""}</div>${user?.adm ? `<button class="sec" data-ver="${esc(r.key)}">Fotos</button>` : ""}${user?.adm ? `<button class="sec" data-del="${esc(r.key)}">Excluir</button>` : ""}</div>`).join("")
+      ).join("") + "</div>";
+  }).join("") || '<p class="box">Nenhum abastecimento neste filtro. Registre um na aba Registrar.</p>';
+}
+
+$("fp").innerHTML = '<option value="">Todas</option>' + PLACAS.map(p => `<option>${p}</option>`).join("");
+$("grade").innerHTML = PLACAS.map(p => `<button type="button" class="pl" data-p="${p}">${p}</button>`).join("");
+
+$("login").onsubmit = async e => {
+  e.preventDefault(); $("le").textContent = "";
+  try { await api.login(norm($("u").value), $("s").value); $("s").value = ""; }
+  catch { $("le").textContent = "Não entrou. Confira usuário, senha e internet."; }
+};
+$("sair").onclick = () => api.sair();
+
+const CAMPOS = [["placa","Placa"],["km","KM no painel"],["litros","Litros na bomba"],["nome","Crachá do motorista"]];
+let placa = "", fotos = [], status = "Não conferido", dif = "", versao = 0;
+const litrosDig = () => Number($("lt").value.trim().replace(",", "."));
+
+function ir(n){
+  [1,2,3].forEach(i => $("e"+i).classList.toggle("hide", i !== n));
+  $("passo").textContent = `Etapa ${n} de 3: ` + ["escolha a placa","digite os dados","tire as fotos e confira"][n-1];
+  $("re").textContent = "";
+}
+function limparConferencia(){
+  versao++; status = "Não conferido"; dif = ""; $("res").innerHTML = "";
+  $("salvar").classList.add("hide"); $("conf").classList.remove("hide"); $("conf").disabled = false;
+}
+function novo(){
+  $("reg").reset(); placa = ""; fotos = [];
+  $("fotos").innerHTML = CAMPOS.map(([,t],i) => `<div class="foto"><label for="f${i}">${t}</label><input id="f${i}" data-i="${i}" type="file" accept="image/*" capture="environment"><img id="i${i}" class="hide" alt="Foto: ${t}"></div>`).join("");
+  limparConferencia(); ir(1);
+}
+async function reduzir(arq){
+  const img = await createImageBitmap(arq);
+  const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = img.width*k; c.height = img.height*k;
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", .65);
+}
+
+$("reg").onsubmit = e => e.preventDefault();
+$("reg").onclick = e => {
+  if (e.target.dataset.p){ placa = e.target.dataset.p; $("sel").textContent = placa; limparConferencia(); ir(2); }
+  if (e.target.dataset.ir){ limparConferencia(); ir(Number(e.target.dataset.ir)); }
+};
+$("ir3").onclick = () => {
+  const km = Number($("km").value);
+  if (!(km > 0) || !(litrosDig() > 0) || !$("mot").value.trim()) return $("re").textContent = "Preencha KM, litros e motorista.";
+  const maior = Math.max(0, ...regs.filter(r => r.placa === placa).map(r => r.km));
+  if (km < maior && !confirm(`KM menor que o já registrado para ${placa} (${num(maior)}). Continuar?`)) return;
+  ir(3);
+};
+$("fotos").onchange = async e => {
+  const i = Number(e.target.dataset.i), arq = e.target.files[0];
+  if (!arq) return;
+  limparConferencia();
+  try { fotos[i] = await reduzir(arq); $("i"+i).src = fotos[i]; $("i"+i).classList.remove("hide"); }
+  catch { delete fotos[i]; $("re").textContent = "Não consegui abrir a foto. Tire outra."; }
+};
+
+$("conf").onclick = async () => {
+  if (fotos.filter(Boolean).length < 4) return $("re").textContent = "Tire as 4 fotos antes de conferir.";
+  const v = ++versao;
+  $("conf").disabled = true; $("re").textContent = "Lendo as fotos...";
+  try {
+    const l = await api.ler(fotos);
+    if (v !== versao) return;
+    const limpa = t => String(t ?? "").toUpperCase().replace(/[^A-Z0-9]/g,"");
+    const nomes = norm(String(l.nome ?? "")).split(/\s+/);
+    const linhas = [
+      ["Placa", placa, l.placa, limpa(l.placa) === placa],
+      ["KM", $("km").value, l.km, l.km != null && Number(l.km) === Number($("km").value)],
+      ["Litros", num(litrosDig()), l.litros, l.litros != null && Math.abs(l.litros - litrosDig()) < 0.05],
+      ["Motorista", $("mot").value, l.nome, norm($("mot").value).split(/\s+/).every(p => nomes.includes(p))]
+    ];
+    const erros = linhas.filter(x => !x[3]);
+    status = erros.length ? "Divergente" : "Conferido";
+    dif = erros.map(x => `${x[0]}: foto ${x[2] ?? "ilegível"}`).join("; ");
+    $("res").innerHTML = linhas.map(([n,d,f,ok]) => `<div class="it"><div><b>${n}</b><br>Digitado: ${esc(d)} | Na foto: ${esc(f ?? "ilegível")}</div><span class="${ok?"ok":"no"}">${ok?"Confere":"Não confere"}</span></div>`).join("");
+    $("re").textContent = erros.length ? "Corrija o dado, refaça a foto ou salve como divergente." : "";
+  } catch {
+    if (v !== versao) return;
+    $("re").textContent = "Não foi possível ler as fotos (modo de teste, sem internet ou IA não configurada). Dá para salvar como não conferido.";
+  }
+  $("conf").disabled = false;
+  $("salvar").textContent = status === "Conferido" ? "Salvar abastecimento" : "Salvar como " + status.toLowerCase();
+  $("salvar").classList.remove("hide");
+};
+
+$("salvar").onclick = () => {
+  const agora = new Date(), p = placa, litros = litrosDig(), st = status;
+  api.add({ placa:p, km:Number($("km").value), litros, motorista:$("mot").value.trim(), obs:$("obs").value.trim(), por:user.nome,
+    dia:hoje(), hora:agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}), ts:agora.getTime(), status:st, dif }, [...fotos]);
+  novo();
+  $("re").textContent = `Salvo: ${p}, ${num(litros)} L (${st.toLowerCase()}).`;
+};
+novo();
+
+function aba(lista){
+  $("reg").classList.toggle("hide", lista); $("lista").classList.toggle("hide", !lista);
+  $("t1").classList.toggle("on", !lista); $("t2").classList.toggle("on", lista);
+}
+$("t1").onclick = () => aba(false);
+$("t2").onclick = () => aba(true);
+$("fd").onchange = $("fp").onchange = desenhar;
+$("dias").onclick = async e => {
+  const v = e.target.dataset.ver;
+  if (v){
+    const box = $("ver"); box.classList.remove("hide"); box.textContent = "Carregando fotos...";
+    const f = await api.fotos(v).catch(() => null);
+    box.innerHTML = (f ? f.map(u => /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(u) ? `<img src="${u}" alt="Foto do abastecimento">` : "").join("") : "<p>Sem fotos disponíveis.</p>") + '<button class="sec" id="fechar">Fechar fotos</button>';
+    $("fechar").onclick = () => box.classList.add("hide");
+    return box.scrollIntoView();
+  }
+  const k = e.target.dataset.del; if (k && confirm("Excluir este abastecimento?")) api.del(k); };
+
+$("csv").onclick = () => {
+  const cel = v => `"${String(v ?? "").replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`;
+  const linhas = [["Data","Hora","Quem registrou","Placa","Motorista","KM","Litros","Obs","Conferência","Divergência"],
+    ...filtrados().map(r => [br(r.dia), r.hora, r.por, r.placa, r.motorista, r.km, String(r.litros).replace(".",","), r.obs, r.status, r.dif])];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + linhas.map(l => l.map(cel).join(";")).join("\r\n")], {type:"text/csv"}));
+  a.download = `abastecimentos_${hoje()}.csv`; a.click();
+};
+
+try { api = firebaseConfig.apiKey ? await firebaseApi() : testeApi(); }
+catch { $("le").textContent = "Não foi possível conectar. Verifique a internet e recarregue."; }
+</script>
+</body>
+</html>
